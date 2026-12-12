@@ -1,0 +1,113 @@
+
+{
+    "buses": [
+        {
+            "busNumber": "29",
+            "routeName": "Hyderabad to GCET",
+            "stops": [
+                {
+                    "name": "Urban Machines",
+                    "latitude": 17.5066691,
+                    "longitude": 78.4933597,
+                    "order": 1
+                },
+                {
+                    "name": "Father Balaiah Nagar",
+                    "latitude": 17.5066389,
+                    "longitude": 78.4956111,
+                    "order": 2
+                },
+                {
+                    "name": "Yellamma Temple",
+                    "latitude": 17.5080040,
+                    "longitude": 78.5011750,
+                    "order": 3
+                },
+                {
+                    "name": "Green Trends Unisex Hair and Style Salon",
+                    "latitude": 17.5088501,
+                    "longitude": 78.5039649,
+                    "order": 4
+                },
+                {
+                    "name": "Surya Nagar",
+                    "latitude": 17.5119722,
+                    "longitude": 78.5119444,
+                    "order": 5
+                },
+                {
+                    "name": "Makers of Cakes",
+                    "latitude": 17.5119444,
+                    "longitude": 78.5131944,
+                    "order": 6
+                },
+                {
+                    "name": "BITS Campus",
+                    "latitude": 17.5473821,
+                    "longitude": 78.5723118,
+                    "order": 7
+                },
+                {
+                    "name": "Geethanjali College (GCET)",
+                    "latitude": 17.5205503,
+                    "longitude": 78.6310273,
+                    "order": 8
+                }
+            ]
+        },
+        {
+            "busNumber": "07",
+            "routeName": "Bus 07 Route",
+            "stops": [
+                {
+                    "name": "Kanakadurga Bar and Restaurant",
+                    "latitude": 17.3297357,
+                    "longitude": 78.5963725,
+                    "order": 1
+                },
+                {
+                    "name": "Vinayaka Nagar Colony",
+                    "latitude": 17.3280278,
+                    "longitude": 78.6000833,
+                    "order": 2
+                },
+                {
+                    "name": "State Bank of India",
+                    "latitude": 17.3278328,
+                    "longitude": 78.6053012,
+                    "order": 3
+                },
+                {
+                    "name": "Veerbhadra Colony",
+                    "latitude": 17.3308333,
+                    "longitude": 78.6076944,
+                    "order": 4
+                },
+                {
+                    "name": "Surya Nagar Colony",
+                    "latitude": 17.3330833,
+                    "longitude": 78.6115278,
+                    "order": 5
+                },
+                {
+                    "name": "Ravi Shankar Colony",
+                    "latitude": 17.3381667,
+                    "longitude": 78.6196667,
+                    "order": 6
+                },
+                {
+                    "name": "Kuntloor X Road",
+                    "latitude": 17.3396096,
+                    "longitude": 78.6246340,
+                    "order": 7
+                },
+                {
+                    "name": "Kuntloor Y Junction",
+                    "latitude": 17.3451128,
+                    "longitude": 78.6316409,
+                    "order": 8
+                }
+            ]
+        }
+    ]
+}
