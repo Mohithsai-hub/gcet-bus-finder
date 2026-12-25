@@ -5,11 +5,49 @@
    SMART ADDRESS SEARCH
    PLUS CODE SUPPORT
    NEAREST BUS ROUTE FINDER
+   LIVE BUS TRACKING WITH SUPABASE
 ========================================== */
 
 
 /* ==========================================
-   1. INITIALIZE THE MAP
+   1. SUPABASE CONFIGURATION
+========================================== */
+
+const SUPABASE_URL =
+    "https://yzvbthwdwjfcaspcqfqj.supabase.co";
+
+const SUPABASE_PUBLISHABLE_KEY =
+    "sb_publishable__sNxnuQN1cOwufQDkg3CpQ_9zA9H2Dz";
+
+const LIVE_BUS_ID =
+    "911a0627-086c-41fc-920c-c4f7f091acb2";
+
+const LIVE_BUS_NUMBER = "07";
+
+const LIVE_UPDATE_INTERVAL = 5000;
+
+
+// Check Supabase library.
+
+if (!window.supabase) {
+
+    throw new Error(
+        "Supabase library not loaded. Check index.html."
+    );
+
+}
+
+
+// Create Supabase client.
+
+const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY
+);
+
+
+/* ==========================================
+   2. INITIALIZE THE MAP
 ========================================== */
 
 const HYDERABAD_REFERENCE = {
@@ -40,7 +78,7 @@ L.tileLayer(
 
 
 /* ==========================================
-   2. WEBSITE VARIABLES
+   3. WEBSITE VARIABLES
 ========================================== */
 
 let buses = [];
@@ -52,6 +90,15 @@ let homeMarker = null;
 let routeLines = [];
 
 let lastNominatimRequest = 0;
+
+
+// Live tracking variables.
+
+let liveBusMarker = null;
+
+let liveTrackingInterval = null;
+
+let liveTrackingRequestInProgress = false;
 
 
 // Store all bus stop markers.
@@ -78,7 +125,7 @@ const selectedLocationText =
 
 
 /* ==========================================
-   3. MAP MARKER DESIGNS
+   4. MAP MARKER DESIGNS
 ========================================== */
 
 const stopIcon = L.divIcon({
@@ -107,8 +154,120 @@ const homeIcon = L.divIcon({
 });
 
 
+// Live Bus 07 icon.
+
+const liveBusIcon = L.divIcon({
+
+    className: "",
+
+    html: `
+        <div style="
+            display:flex;
+            flex-direction:column;
+            align-items:center;
+            justify-content:center;
+            width:64px;
+            height:64px;
+            filter:drop-shadow(0 2px 4px rgba(0,0,0,0.4));
+        ">
+            <div style="
+                background:#173B70;
+                color:white;
+                border:2px solid white;
+                border-radius:10px;
+                padding:5px 9px;
+                font-size:13px;
+                font-weight:bold;
+                white-space:nowrap;
+            ">
+                🚌 BUS 07
+            </div>
+
+            <div style="
+                width:0;
+                height:0;
+                border-left:8px solid transparent;
+                border-right:8px solid transparent;
+                border-top:10px solid #173B70;
+            "></div>
+        </div>
+    `,
+
+    iconSize: [64, 64],
+
+    iconAnchor: [32, 42]
+
+});
+
+
 /* ==========================================
-   4. STATUS MESSAGE
+   5. LIVE TRACKING STATUS DISPLAY
+========================================== */
+
+// Create a status element above the map.
+
+const liveBusStatus = document.createElement("div");
+
+liveBusStatus.id = "liveBusStatus";
+
+liveBusStatus.style.cssText = `
+    margin:15px 0;
+    padding:14px 18px;
+    border-radius:10px;
+    background:#eef4ff;
+    color:#173B70;
+    font-weight:600;
+    font-size:14px;
+    line-height:1.7;
+`;
+
+liveBusStatus.innerHTML =
+    "🔄 Connecting to live Bus 07 tracking...";
+
+
+// Insert status above the map.
+
+const mapElement = document.getElementById("map");
+
+mapElement.parentNode.insertBefore(
+    liveBusStatus,
+    mapElement
+);
+
+
+function updateLiveBusStatus(message, type = "info") {
+
+    liveBusStatus.textContent = message;
+
+    if (type === "success") {
+
+        liveBusStatus.style.background = "#e8f7ed";
+
+        liveBusStatus.style.color = "#166534";
+
+    }
+
+    else if (type === "error") {
+
+        liveBusStatus.style.background = "#feecec";
+
+        liveBusStatus.style.color = "#991b1b";
+
+    }
+
+    else {
+
+        liveBusStatus.style.background = "#eef4ff";
+
+        liveBusStatus.style.color = "#173B70";
+
+    }
+
+}
+
+
+/* ==========================================
+   6. STATUS MESSAGE
 ========================================== */
 
 function showStatus(message, type = "") {
@@ -127,7 +286,7 @@ function showStatus(message, type = "") {
 
 
 /* ==========================================
-   5. SAFE HTML TEXT
+   7. SAFE HTML TEXT
 ========================================== */
 
 function escapeHTML(value) {
@@ -155,9 +314,7 @@ function escapeHTML(value) {
 
 
 /* ==========================================
-   6. LOAD BUS DATABASE
-
-   Loads Bus 07 and Bus 29 from bus-data.json.
+   8. LOAD BUS DATABASE
 ========================================== */
 
 async function loadBusData() {
@@ -182,8 +339,6 @@ async function loadBusData() {
 
         }
 
-
-        // Validate all bus stops.
 
         buses = data.buses.map(function(bus) {
 
@@ -287,7 +442,7 @@ async function loadBusData() {
 
 
 /* ==========================================
-   7. DISPLAY ALL BUS STOPS ON MAP
+   9. DISPLAY ALL BUS STOPS ON MAP
 ========================================== */
 
 function displayAllBusStops() {
@@ -365,10 +520,7 @@ function displayAllBusStops() {
 
 
 /* ==========================================
-   8. DISTANCE CALCULATION
-
-   Haversine formula.
-   Returns straight-line distance in kilometres.
+   10. DISTANCE CALCULATION
 ========================================== */
 
 function calculateDistance(
@@ -424,7 +576,7 @@ function calculateDistance(
 
 
 /* ==========================================
-   9. FORMAT DISTANCE
+   11. FORMAT DISTANCE
 ========================================== */
 
 function formatDistance(distance) {
@@ -441,7 +593,7 @@ function formatDistance(distance) {
 
 
 /* ==========================================
-   10. SELECT STUDENT LOCATION
+   12. SELECT STUDENT LOCATION
 ========================================== */
 
 function selectLocation(
@@ -461,16 +613,12 @@ function selectLocation(
     };
 
 
-    // Remove old student marker.
-
     if (homeMarker) {
 
         map.removeLayer(homeMarker);
 
     }
 
-
-    // Add new student marker.
 
     homeMarker = L.marker(
 
@@ -490,8 +638,6 @@ function selectLocation(
     ).openPopup();
 
 
-    // Move map towards selected location.
-
     map.setView(
 
         [latitude, longitude],
@@ -500,8 +646,6 @@ function selectLocation(
 
     );
 
-
-    // Display selected coordinates.
 
     selectedLocationText.textContent =
 
@@ -512,18 +656,13 @@ function selectLocation(
         longitude.toFixed(6);
 
 
-    // Find nearest buses.
-
     findNearestRoutes();
 
 }
 
 
 /* ==========================================
-   11. FIND NEAREST BUS ROUTES
-
-   Finds the nearest stop for every bus.
-   Sorts all buses by their nearest-stop distance.
+   13. FIND NEAREST BUS ROUTES
 ========================================== */
 
 function findNearestRoutes() {
@@ -605,16 +744,12 @@ function findNearestRoutes() {
     });
 
 
-    // Sort routes from nearest to farthest.
-
     nearbyRoutes.sort(function(a, b) {
 
         return a.distance - b.distance;
 
     });
 
-
-    // Display up to four nearest buses.
 
     const nearestFour = nearbyRoutes.slice(0, 4);
 
@@ -655,7 +790,7 @@ function findNearestRoutes() {
 
 
 /* ==========================================
-   12. DISPLAY BUS ROUTE CARDS
+   14. DISPLAY BUS ROUTE CARDS
 ========================================== */
 
 function displayRouteCard(route, index) {
@@ -664,8 +799,6 @@ function displayRouteCard(route, index) {
 
     card.className = "result-card";
 
-
-    // Bus information.
 
     const top = document.createElement("div");
 
@@ -695,14 +828,10 @@ function displayRouteCard(route, index) {
     top.appendChild(rankBadge);
 
 
-    // Route name.
-
     const heading = document.createElement("h3");
 
     heading.textContent = route.routeName;
 
-
-    // Pickup point.
 
     const pickup = document.createElement("p");
 
@@ -710,8 +839,6 @@ function displayRouteCard(route, index) {
 
         "Nearest pickup: " + route.nearestStop.name;
 
-
-    // Distance.
 
     const distance = document.createElement("p");
 
@@ -721,8 +848,6 @@ function displayRouteCard(route, index) {
 
         formatDistance(route.distance);
 
-
-    // Coordinates.
 
     const coordinates = document.createElement("p");
 
@@ -738,8 +863,6 @@ function displayRouteCard(route, index) {
         route.nearestStop.longitude;
 
 
-    // Total stops.
-
     const stopCount = document.createElement("p");
 
     stopCount.className = "coordinate-text";
@@ -749,8 +872,6 @@ function displayRouteCard(route, index) {
         "Stops in this route: " +
         route.stops.length;
 
-
-    // Buttons.
 
     const actions = document.createElement("div");
 
@@ -809,8 +930,6 @@ function displayRouteCard(route, index) {
     actions.appendChild(directionsButton);
 
 
-    // Build card.
-
     card.appendChild(top);
 
     card.appendChild(heading);
@@ -832,15 +951,10 @@ function displayRouteCard(route, index) {
 
 
 /* ==========================================
-   13. DISPLAY BUS ROUTE ON MAP
-
-   The connecting line follows the supplied
-   stop order. It does not follow actual roads.
+   15. DISPLAY BUS ROUTE ON MAP
 ========================================== */
 
 function showRouteOnMap(route) {
-
-    // Remove previous route lines.
 
     routeLines.forEach(function(line) {
 
@@ -850,8 +964,6 @@ function showRouteOnMap(route) {
 
     routeLines = [];
 
-
-    // Sort stops in their supplied order.
 
     const orderedStops = route.stops
 
@@ -918,8 +1030,6 @@ function showRouteOnMap(route) {
     }
 
 
-    // Open nearest pickup marker.
-
     const nearest = route.nearestStop;
 
     const markerKey =
@@ -961,10 +1071,7 @@ function showRouteOnMap(route) {
 
 
 /* ==========================================
-   14. READ DIRECT COORDINATES
-
-   Example:
-   17.5066691, 78.4933597
+   16. READ DIRECT COORDINATES
 ========================================== */
 
 function readCoordinates(query) {
@@ -1015,9 +1122,7 @@ function readCoordinates(query) {
 
 
 /* ==========================================
-   15. PHOTON ADDRESS SEARCH
-
-   Returns latitude and longitude.
+   17. PHOTON ADDRESS SEARCH
 ========================================== */
 
 async function searchPhoton(query) {
@@ -1077,10 +1182,7 @@ async function searchPhoton(query) {
 
 
 /* ==========================================
-   16. NOMINATIM FALLBACK SEARCH
-
-   Public Nominatim is used only as a fallback.
-   Keep at least one second between requests.
+   18. NOMINATIM FALLBACK SEARCH
 ========================================== */
 
 async function searchNominatim(query) {
@@ -1165,7 +1267,7 @@ async function searchNominatim(query) {
 
 
 /* ==========================================
-   17. NORMALIZE PHOTON RESULT
+   19. NORMALIZE PHOTON RESULT
 ========================================== */
 
 function photonResultToLocation(feature) {
@@ -1185,9 +1287,6 @@ function photonResultToLocation(feature) {
 
     const coordinates = feature.geometry.coordinates;
 
-
-    // Photon order:
-    // [longitude, latitude]
 
     const longitude = Number(coordinates[0]);
 
@@ -1238,7 +1337,7 @@ function photonResultToLocation(feature) {
 
 
 /* ==========================================
-   18. NORMALIZE NOMINATIM RESULT
+   20. NORMALIZE NOMINATIM RESULT
 ========================================== */
 
 function nominatimResultToLocation(place) {
@@ -1281,10 +1380,7 @@ function nominatimResultToLocation(place) {
 
 
 /* ==========================================
-   19. SEARCH A NORMAL ADDRESS
-
-   Try Photon first.
-   Then try Nominatim if Photon fails.
+   21. SEARCH A NORMAL ADDRESS
 ========================================== */
 
 async function geocodeAddress(address) {
@@ -1313,8 +1409,6 @@ async function geocodeAddress(address) {
     }
 
 
-    // First try Photon.
-
     for (const query of queries) {
 
         const results = await searchPhoton(query);
@@ -1335,8 +1429,6 @@ async function geocodeAddress(address) {
 
     }
 
-
-    // If Photon fails, try Nominatim.
 
     showStatus(
 
@@ -1374,13 +1466,7 @@ async function geocodeAddress(address) {
 
 
 /* ==========================================
-   20. FIND LOCALITY FOR SHORT PLUS CODE
-
-   Example:
-   8HPV+8V9 Hayathnagar Hyderabad
-
-   The nearby locality helps recover the
-   full Plus Code.
+   22. FIND LOCALITY FOR SHORT PLUS CODE
 ========================================== */
 
 async function findReferenceLocation(locality) {
@@ -1441,19 +1527,13 @@ async function findReferenceLocation(locality) {
     }
 
 
-    // Try the complete locality.
-
     addCandidate(cleanLocality);
 
-
-    // Try broader locality names first.
 
     parts.slice().reverse().forEach(function(part) {
 
         addCandidate(part);
 
-
-        // Remove possible incomplete Khalsa suffix.
 
         addCandidate(
 
@@ -1463,8 +1543,6 @@ async function findReferenceLocation(locality) {
 
     });
 
-
-    // Hyderabad-specific locality fallback.
 
     if (/hayathnagar/i.test(cleanLocality)) {
 
@@ -1479,8 +1557,6 @@ async function findReferenceLocation(locality) {
 
     }
 
-
-    // Search using Photon.
 
     for (const candidate of candidates) {
 
@@ -1511,8 +1587,6 @@ async function findReferenceLocation(locality) {
     }
 
 
-    // Try Nominatim if Photon cannot find the locality.
-
     for (const candidate of candidates) {
 
         const query =
@@ -1542,18 +1616,7 @@ async function findReferenceLocation(locality) {
     }
 
 
-    // Final fallback:
-    // Only use Hyderabad centre when the input
-    // clearly identifies the Hyderabad region.
-
     if (/hyderabad|telangana|hayathnagar/i.test(cleanLocality)) {
-
-        console.warn(
-
-            "Using approximate Hyderabad reference for short Plus Code."
-
-        );
-
 
         return {
 
@@ -1574,7 +1637,7 @@ async function findReferenceLocation(locality) {
 
 
 /* ==========================================
-   21. EXTRACT PLUS CODE FROM SEARCH TEXT
+   23. EXTRACT PLUS CODE FROM SEARCH TEXT
 ========================================== */
 
 function extractPlusCode(text) {
@@ -1604,14 +1667,7 @@ function extractPlusCode(text) {
 
 
 /* ==========================================
-   22. CONVERT PLUS CODE TO COORDINATES
-
-   Full Plus Code:
-   Decode directly.
-
-   Short Plus Code:
-   Find its locality, recover the full code,
-   then decode it.
+   24. CONVERT PLUS CODE TO COORDINATES
 ========================================== */
 
 async function convertPlusCode(code, completeAddress) {
@@ -1633,14 +1689,10 @@ async function convertPlusCode(code, completeAddress) {
     const separatorPosition = code.indexOf("+");
 
 
-    // Check whether the code is a full code.
-
     const isFullCode = separatorPosition === 8;
 
 
     if (!isFullCode) {
-
-        // Remove the short code to obtain locality.
 
         const locality = completeAddress
 
@@ -1693,8 +1745,6 @@ async function convertPlusCode(code, completeAddress) {
         }
 
 
-        // Recover the complete code.
-
         fullCode = OpenLocationCode.recoverNearest(
 
             code,
@@ -1707,8 +1757,6 @@ async function convertPlusCode(code, completeAddress) {
 
     }
 
-
-    // Decode the full code.
 
     const area = OpenLocationCode.decode(fullCode);
 
@@ -1729,12 +1777,7 @@ async function convertPlusCode(code, completeAddress) {
 
 
 /* ==========================================
-   23. MAIN SEARCH FUNCTION
-
-   Supports:
-   - Full residential addresses
-   - Google Plus Codes
-   - Direct coordinates
+   25. MAIN SEARCH FUNCTION
 ========================================== */
 
 async function searchLocation() {
@@ -1769,8 +1812,6 @@ async function searchLocation() {
         showStatus("Checking your location...");
 
 
-        // STEP 1: Check direct coordinates.
-
         const directCoordinates = readCoordinates(address);
 
 
@@ -1790,8 +1831,6 @@ async function searchLocation() {
 
 
         else {
-
-            // STEP 2: Check Plus Code.
 
             const plusCode = extractPlusCode(address);
 
@@ -1837,8 +1876,6 @@ async function searchLocation() {
 
 
             else {
-
-                // STEP 3: Search normal address.
 
                 showStatus(
 
@@ -1889,8 +1926,6 @@ async function searchLocation() {
         }
 
 
-        // Scroll to nearby bus routes.
-
         document.getElementById("routes")
 
             .scrollIntoView({
@@ -1932,7 +1967,304 @@ async function searchLocation() {
 
 
 /* ==========================================
-   24. SEARCH BUTTON AND ENTER KEY
+   26. LIVE BUS TRACKING
+========================================== */
+
+// Fetch the latest location of Bus 07.
+
+async function fetchLiveBusLocation() {
+
+    if (liveTrackingRequestInProgress) {
+
+        return;
+
+    }
+
+
+    liveTrackingRequestInProgress = true;
+
+
+    try {
+
+        const { data, error } = await supabaseClient
+
+            .from("live_bus_locations")
+
+            .select(
+                "bus_id, trip_id, latitude, longitude, accuracy, speed, heading, recorded_at, updated_at"
+            )
+
+            .eq("bus_id", LIVE_BUS_ID)
+
+            .order("updated_at", {
+                ascending: false
+            })
+
+            .limit(1)
+
+            .maybeSingle();
+
+
+        if (error) {
+
+            throw error;
+
+        }
+
+
+        if (!data) {
+
+            updateLiveBusStatus(
+
+                "🚌 Bus 07: No GPS location is currently available.",
+
+                "error"
+
+            );
+
+            return;
+
+        }
+
+
+        const latitude = Number(data.latitude);
+
+        const longitude = Number(data.longitude);
+
+
+        if (
+
+            !Number.isFinite(latitude) ||
+            !Number.isFinite(longitude) ||
+
+            latitude < -90 ||
+            latitude > 90 ||
+
+            longitude < -180 ||
+            longitude > 180
+
+        ) {
+
+            throw new Error("Invalid GPS coordinates received.");
+
+        }
+
+
+        updateLiveBusMarker(data, latitude, longitude);
+
+
+    }
+
+    catch (error) {
+
+        console.error(
+
+            "Live Bus 07 tracking error:",
+
+            error
+
+        );
+
+
+        updateLiveBusStatus(
+
+            "⚠️ Unable to retrieve Bus 07 location. Check your internet connection or Supabase permissions.",
+
+            "error"
+
+        );
+
+    }
+
+    finally {
+
+        liveTrackingRequestInProgress = false;
+
+    }
+
+}
+
+
+/* ==========================================
+   27. CREATE OR MOVE LIVE BUS MARKER
+========================================== */
+
+function updateLiveBusMarker(
+
+    data,
+
+    latitude,
+
+    longitude
+
+) {
+
+    const accuracy = Number(data.accuracy);
+
+    const speed = Number(data.speed);
+
+    const heading = Number(data.heading);
+
+
+    const formattedTime = data.updated_at
+
+        ? new Date(data.updated_at).toLocaleString()
+
+        : "Unavailable";
+
+
+    const speedKmh = Number.isFinite(speed)
+
+        ? Math.max(0, speed * 3.6).toFixed(1)
+
+        : "Unavailable";
+
+
+    const accuracyText = Number.isFinite(accuracy)
+
+        ? accuracy.toFixed(1) + " metres"
+
+        : "Unavailable";
+
+
+    const popupContent = `
+
+        <div style="min-width:190px;line-height:1.7;">
+
+            <h3 style="
+                margin:0 0 8px;
+                color:#173B70;
+            ">
+                🚌 Bus ${LIVE_BUS_NUMBER}
+            </h3>
+
+            <b>Status:</b> Receiving GPS updates<br>
+
+            <b>Latitude:</b> ${latitude.toFixed(7)}<br>
+
+            <b>Longitude:</b> ${longitude.toFixed(7)}<br>
+
+            <b>Speed:</b> ${speedKmh} km/h<br>
+
+            <b>Accuracy:</b> ${accuracyText}<br>
+
+            <b>Heading:</b> ${
+                Number.isFinite(heading)
+                    ? heading.toFixed(1) + "°"
+                    : "Unavailable"
+            }<br>
+
+            <b>Last update:</b> ${escapeHTML(formattedTime)}
+
+        </div>
+
+    `;
+
+
+    // Create marker if this is the first location.
+
+    if (!liveBusMarker) {
+
+        liveBusMarker = L.marker(
+
+            [latitude, longitude],
+
+            {
+                icon: liveBusIcon,
+
+                zIndexOffset: 1000
+
+            }
+
+        ).addTo(map);
+
+
+        liveBusMarker.bindPopup(popupContent);
+
+    }
+
+    else {
+
+        // Move the existing marker.
+
+        liveBusMarker.setLatLng([latitude, longitude]);
+
+        liveBusMarker.setPopupContent(popupContent);
+
+    }
+
+
+    updateLiveBusStatus(
+
+        "🟢 Bus 07 is LIVE | Speed: " +
+        speedKmh +
+        " km/h | GPS accuracy: " +
+        accuracyText +
+        " | Last update: " +
+        formattedTime,
+
+        "success"
+
+    );
+
+
+    console.log("Live Bus 07 location:", {
+
+        latitude: latitude,
+
+        longitude: longitude,
+
+        speed: speedKmh,
+
+        updated_at: data.updated_at
+
+    });
+
+}
+
+
+/* ==========================================
+   28. START LIVE BUS TRACKING
+========================================== */
+
+function startLiveBusTracking() {
+
+    console.log(
+
+        "Starting GCET BusConnect live bus tracking..."
+
+    );
+
+
+    // Get initial location immediately.
+
+    fetchLiveBusLocation();
+
+
+    // Prevent duplicate polling intervals.
+
+    if (liveTrackingInterval) {
+
+        clearInterval(liveTrackingInterval);
+
+    }
+
+
+    // Fetch latest coordinates every 5 seconds.
+
+    liveTrackingInterval = setInterval(
+
+        fetchLiveBusLocation,
+
+        LIVE_UPDATE_INTERVAL
+
+    );
+
+}
+
+
+/* ==========================================
+   29. SEARCH BUTTON AND ENTER KEY
 ========================================== */
 
 searchBtn.addEventListener(
@@ -1962,7 +2294,7 @@ locationInput.addEventListener(
 
 
 /* ==========================================
-   25. SELECT LOCATION DIRECTLY ON MAP
+   30. SELECT LOCATION DIRECTLY ON MAP
 ========================================== */
 
 map.on("click", function(event) {
@@ -2002,10 +2334,17 @@ map.on("click", function(event) {
 
 
 /* ==========================================
-   26. START WEBSITE
+   31. START WEBSITE
 ========================================== */
 
 loadBusData();
 
+startLiveBusTracking();
 
-console.log("GCET BusConnect loaded successfully.");
+
+console.log(
+
+    "GCET BusConnect loaded successfully."
+
+);
+
