@@ -6,6 +6,7 @@
    PLUS CODE SUPPORT
    NEAREST BUS ROUTE FINDER
    LIVE BUS TRACKING WITH SUPABASE
+   ACTIVE TRIP VERIFICATION
 ========================================== */
 
 
@@ -27,18 +28,12 @@ const LIVE_BUS_NUMBER = "07";
 const LIVE_UPDATE_INTERVAL = 5000;
 
 
-// Check Supabase library.
-
 if (!window.supabase) {
-
     throw new Error(
         "Supabase library not loaded. Check index.html."
     );
-
 }
 
-
-// Create Supabase client.
 
 const supabaseClient = window.supabase.createClient(
     SUPABASE_URL,
@@ -64,13 +59,10 @@ const map = L.map("map").setView(
 );
 
 
-// Load OpenStreetMap.
-
 L.tileLayer(
     "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
     {
         maxZoom: 19,
-
         attribution:
             '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }
@@ -204,8 +196,6 @@ const liveBusIcon = L.divIcon({
    5. LIVE TRACKING STATUS DISPLAY
 ========================================== */
 
-// Create a status element above the map.
-
 const liveBusStatus = document.createElement("div");
 
 liveBusStatus.id = "liveBusStatus";
@@ -224,8 +214,6 @@ liveBusStatus.style.cssText = `
 liveBusStatus.innerHTML =
     "🔄 Connecting to live Bus 07 tracking...";
 
-
-// Insert status above the map.
 
 const mapElement = document.getElementById("map");
 
@@ -1967,10 +1955,30 @@ async function searchLocation() {
 
 
 /* ==========================================
-   26. LIVE BUS TRACKING
+   26. REMOVE LIVE BUS MARKER
 ========================================== */
 
-// Fetch the latest location of Bus 07.
+function removeLiveBusMarker() {
+
+    if (liveBusMarker) {
+
+        map.removeLayer(liveBusMarker);
+
+        liveBusMarker = null;
+
+        console.log(
+            "Bus 07 marker removed: No verified active location."
+        );
+
+    }
+
+}
+
+
+/* ==========================================
+   27. LIVE BUS TRACKING
+   SECURE ACTIVE TRIP VERIFICATION
+========================================== */
 
 async function fetchLiveBusLocation() {
 
@@ -1986,23 +1994,12 @@ async function fetchLiveBusLocation() {
 
     try {
 
+        // Call the secure Supabase database function.
+        // It checks active trip status and GPS freshness.
+
         const { data, error } = await supabaseClient
 
-            .from("live_bus_locations")
-
-            .select(
-                "bus_id, trip_id, latitude, longitude, accuracy, speed, heading, recorded_at, updated_at"
-            )
-
-            .eq("bus_id", LIVE_BUS_ID)
-
-            .order("updated_at", {
-                ascending: false
-            })
-
-            .limit(1)
-
-            .maybeSingle();
+            .rpc("get_public_active_bus07_location");
 
 
         if (error) {
@@ -2012,11 +2009,15 @@ async function fetchLiveBusLocation() {
         }
 
 
-        if (!data) {
+        // No active trip or no recent GPS location.
+
+        if (!data || data.length === 0) {
+
+            removeLiveBusMarker();
 
             updateLiveBusStatus(
 
-                "🚌 Bus 07: No GPS location is currently available.",
+                "🚌 Bus 07 is currently not on an active trip, or its GPS location is not recent.",
 
                 "error"
 
@@ -2027,9 +2028,12 @@ async function fetchLiveBusLocation() {
         }
 
 
-        const latitude = Number(data.latitude);
+        const busData = data[0];
 
-        const longitude = Number(data.longitude);
+
+        const latitude = Number(busData.latitude);
+
+        const longitude = Number(busData.longitude);
 
 
         if (
@@ -2050,8 +2054,17 @@ async function fetchLiveBusLocation() {
         }
 
 
-        updateLiveBusMarker(data, latitude, longitude);
+        // Display only the verified active trip location.
 
+        updateLiveBusMarker(
+
+            busData,
+
+            latitude,
+
+            longitude
+
+        );
 
     }
 
@@ -2066,9 +2079,14 @@ async function fetchLiveBusLocation() {
         );
 
 
+        // Do not leave an old location displayed as live.
+
+        removeLiveBusMarker();
+
+
         updateLiveBusStatus(
 
-            "⚠️ Unable to retrieve Bus 07 location. Check your internet connection or Supabase permissions.",
+            "⚠️ Unable to verify Bus 07's active trip. Please try again later.",
 
             "error"
 
@@ -2086,7 +2104,7 @@ async function fetchLiveBusLocation() {
 
 
 /* ==========================================
-   27. CREATE OR MOVE LIVE BUS MARKER
+   28. CREATE OR MOVE LIVE BUS MARKER
 ========================================== */
 
 function updateLiveBusMarker(
@@ -2138,7 +2156,7 @@ function updateLiveBusMarker(
                 🚌 Bus ${LIVE_BUS_NUMBER}
             </h3>
 
-            <b>Status:</b> Receiving GPS updates<br>
+            <b>Status:</b> Active trip verified<br>
 
             <b>Latitude:</b> ${latitude.toFixed(7)}<br>
 
@@ -2196,7 +2214,7 @@ function updateLiveBusMarker(
 
     updateLiveBusStatus(
 
-        "🟢 Bus 07 is LIVE | Speed: " +
+        "🟢 Bus 07 is LIVE | Active trip verified | Speed: " +
         speedKmh +
         " km/h | GPS accuracy: " +
         accuracyText +
@@ -2208,7 +2226,7 @@ function updateLiveBusMarker(
     );
 
 
-    console.log("Live Bus 07 location:", {
+    console.log("Verified live Bus 07 location:", {
 
         latitude: latitude,
 
@@ -2224,14 +2242,14 @@ function updateLiveBusMarker(
 
 
 /* ==========================================
-   28. START LIVE BUS TRACKING
+   29. START LIVE BUS TRACKING
 ========================================== */
 
 function startLiveBusTracking() {
 
     console.log(
 
-        "Starting GCET BusConnect live bus tracking..."
+        "Starting GCET BusConnect verified live bus tracking..."
 
     );
 
@@ -2250,7 +2268,7 @@ function startLiveBusTracking() {
     }
 
 
-    // Fetch latest coordinates every 5 seconds.
+    // Fetch latest verified coordinates every 5 seconds.
 
     liveTrackingInterval = setInterval(
 
@@ -2264,7 +2282,7 @@ function startLiveBusTracking() {
 
 
 /* ==========================================
-   29. SEARCH BUTTON AND ENTER KEY
+   30. SEARCH BUTTON AND ENTER KEY
 ========================================== */
 
 searchBtn.addEventListener(
@@ -2294,7 +2312,7 @@ locationInput.addEventListener(
 
 
 /* ==========================================
-   30. SELECT LOCATION DIRECTLY ON MAP
+   31. SELECT LOCATION DIRECTLY ON MAP
 ========================================== */
 
 map.on("click", function(event) {
@@ -2334,7 +2352,7 @@ map.on("click", function(event) {
 
 
 /* ==========================================
-   31. START WEBSITE
+   32. START WEBSITE
 ========================================== */
 
 loadBusData();
@@ -2347,4 +2365,3 @@ console.log(
     "GCET BusConnect loaded successfully."
 
 );
-
