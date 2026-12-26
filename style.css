@@ -641,3 +641,299 @@ footer p {
     }
 
 }
+/* =====================================
+   GCET BUSCONNECT - LIVE TRACKING
+===================================== */
+
+.live-tracking-section {
+    background: #f5f7fc;
+}
+
+/* BUS SEARCH */
+
+.live-search-box {
+    max-width: 750px;
+    margin: 0 auto 22px;
+    padding: 8px;
+
+    display: flex;
+    gap: 10px;
+
+    background: white;
+    border: 1px solid #e0e7f1;
+    border-radius: 12px;
+
+    box-shadow: 0 5px 20px rgba(15, 38, 74, 0.06);
+}
+
+.live-search-box input {
+    flex: 1;
+    min-width: 0;
+    padding: 15px;
+
+    border: none;
+    outline: none;
+
+    color: #17233d;
+    font-size: 15px;
+}
+
+.live-search-box button {
+    padding: 14px 25px;
+
+    background: #173b70;
+    color: white;
+
+    border: none;
+    border-radius: 8px;
+
+    font-weight: bold;
+    cursor: pointer;
+
+    transition: 0.3s;
+}
+
+.live-search-box button:hover {
+    background: #245b9c;
+}
+
+.live-search-box button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+
+/* LIVE BUS STATUS */
+
+.live-bus-status {
+    max-width: 1100px;
+    margin: 0 auto 22px;
+
+    padding: 16px 20px;
+
+    background: #e9f0fb;
+    border-left: 4px solid #2765ae;
+
+    border-radius: 8px;
+
+    color: #24466e;
+    text-align: center;
+}
+
+.live-bus-status.success {
+    background: #e8f7ed;
+    border-left-color: #219653;
+    color: #176b39;
+}
+
+.live-bus-status.error {
+    background: #fff0ed;
+    border-left-color: #df4435;
+    color: #a52d24;
+}
+
+
+/* LOCATION INFORMATION CARDS */
+
+.live-info-container {
+    max-width: 1100px;
+    margin: 0 auto 25px;
+
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.live-info-card {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+
+    padding: 22px;
+
+    background: white;
+    border: 1px solid #e4eaf3;
+    border-radius: 12px;
+
+    box-shadow: 0 5px 18px rgba(15, 38, 74, 0.05);
+
+    min-width: 0;
+}
+
+.live-info-card > span {
+    font-size: 30px;
+}
+
+.live-info-card h3 {
+    color: #173b70;
+    font-size: 15px;
+    margin-bottom: 5px;
+}
+
+.live-info-card p {
+    color: #68758a;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+
+/* LIVE MAP WRAPPER */
+
+.live-map-wrapper {
+    max-width: 1100px;
+    margin: auto;
+
+    padding: 18px;
+
+    background: white;
+    border: 1px solid #e1e8f2;
+    border-radius: 16px;
+
+    box-shadow: 0 8px 25px rgba(15, 38, 74, 0.07);
+}
+
+.live-map-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+
+    margin-bottom: 15px;
+}
+
+.live-map-heading h3 {
+    color: #173b70;
+    font-size: 20px;
+}
+
+.live-map-heading span {
+    color: #718096;
+    font-size: 12px;
+}
+
+
+/* DEDICATED LIVE TRACKING MAP */
+
+#liveTrackingMap {
+    width: 100%;
+    height: 580px;
+
+    border-radius: 12px;
+    border: 1px solid #dce4ef;
+
+    z-index: 1;
+}
+
+
+/* LIVE MAP LEGEND */
+
+.live-map-legend {
+    padding: 0 5px;
+    justify-content: center;
+}
+
+
+/* CUSTOM LIVE LOCATION MARKERS */
+
+.live-bus-marker {
+    width: 45px;
+    height: 45px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    font-size: 26px;
+
+    background: white;
+    border: 3px solid #2873cf;
+    border-radius: 50%;
+
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.25);
+}
+
+.live-user-marker {
+    width: 25px;
+    height: 25px;
+
+    background: #1687ff;
+    border: 4px solid white;
+    border-radius: 50%;
+
+    box-shadow: 0 0 0 5px rgba(22, 135, 255, 0.25),
+                0 3px 10px rgba(0, 0, 0, 0.2);
+}
+
+
+/* LIVE MAP UPDATE STATUS */
+
+#liveMapUpdateTime {
+    font-variant-numeric: tabular-nums;
+}
+
+
+/* =====================================
+   LIVE TRACKING MOBILE RESPONSIVENESS
+===================================== */
+
+@media (max-width: 768px) {
+
+    .live-search-box {
+        flex-direction: column;
+        padding: 10px;
+    }
+
+    .live-search-box input {
+        width: 100%;
+        padding: 14px;
+    }
+
+    .live-search-box button {
+        width: 100%;
+    }
+
+    .live-info-container {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .live-info-card {
+        padding: 17px;
+    }
+
+    .live-map-wrapper {
+        padding: 10px;
+    }
+
+    .live-map-heading {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    #liveTrackingMap {
+        height: 420px;
+    }
+
+    .live-map-legend {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+}
+
+@media (max-width: 480px) {
+
+    #liveTrackingMap {
+        height: 350px;
+    }
+
+    .live-map-heading h3 {
+        font-size: 17px;
+    }
+
+    .live-info-card > span {
+        font-size: 25px;
+    }
+
+}
