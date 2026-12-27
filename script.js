@@ -1,4 +1,3 @@
-
 /* ==========================================
    GCET BUSCONNECT
    BUS 07 - LIVE TRACKING
@@ -2014,11 +2013,288 @@ map.on("click", function(event) {
 });
 
 
+
+
+/* ==========================================
+   42. PUBLISHED DAILY BUS SCHEDULE
+========================================== */
+
+const scheduleDateInput =
+    document.getElementById("scheduleDateInput");
+
+const scheduleSearchBtn =
+    document.getElementById("scheduleSearchBtn");
+
+const scheduleStatus =
+    document.getElementById("scheduleStatus");
+
+const scheduleResults =
+    document.getElementById("scheduleResults");
+
+
+function getLocalDateValue() {
+
+    const now = new Date();
+
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+
+    return year + "-" + month + "-" + day;
+
+}
+
+
+function updateScheduleStatus(message, type = "info") {
+
+    if (!scheduleStatus) return;
+
+    scheduleStatus.textContent = message;
+    scheduleStatus.className = "schedule-status";
+
+    if (type) {
+        scheduleStatus.classList.add(type);
+    }
+
+}
+
+
+function createScheduleCard(bus, operation, busLookup) {
+
+    const card = document.createElement("article");
+    card.className = "schedule-card";
+
+    const headingRow = document.createElement("div");
+    headingRow.className = "schedule-card-heading";
+
+    const busName = document.createElement("h3");
+    busName.textContent = "🚌 Bus " + bus.bus_number;
+
+    const statusBadge = document.createElement("span");
+    statusBadge.className = operation.is_operating
+        ? "schedule-badge operating"
+        : "schedule-badge not-operating";
+    statusBadge.textContent = operation.is_operating
+        ? "Operating"
+        : "Not Operating";
+
+    headingRow.appendChild(busName);
+    headingRow.appendChild(statusBadge);
+
+    const details = document.createElement("p");
+    details.className = "schedule-card-details";
+    details.textContent = operation.is_operating
+        ? "This bus is scheduled to operate on the selected date."
+        : "This bus is not operating on the selected date.";
+
+    card.appendChild(headingRow);
+    card.appendChild(details);
+
+    if (!operation.is_operating && operation.replacement_bus_id) {
+
+        const replacementBus = busLookup.get(operation.replacement_bus_id);
+
+        const replacement = document.createElement("p");
+        replacement.className = "replacement-bus-info";
+
+        replacement.textContent = replacementBus
+            ? "Replacement Bus: Bus " + replacementBus.bus_number
+            : "A replacement bus has been assigned.";
+
+        card.appendChild(replacement);
+
+    } else if (!operation.is_operating) {
+
+        const noReplacement = document.createElement("p");
+        noReplacement.className = "replacement-bus-info missing";
+        noReplacement.textContent =
+            "Please contact the Transport Department for assistance.";
+
+        card.appendChild(noReplacement);
+
+    }
+
+    return card;
+
+}
+
+
+async function loadPublishedSchedule() {
+
+    if (!scheduleDateInput || !scheduleResults) return;
+
+    const selectedDate = scheduleDateInput.value;
+
+    if (!selectedDate) {
+        updateScheduleStatus("Please select a date.", "error");
+        return;
+    }
+
+    scheduleSearchBtn.disabled = true;
+    scheduleSearchBtn.textContent = "Loading...";
+
+    scheduleResults.replaceChildren();
+
+    updateScheduleStatus(
+        "Checking for a published schedule...",
+        "info"
+    );
+
+    try {
+
+        // Students can read published schedules only.
+        const { data: schedule, error: scheduleError } =
+            await supabaseClient
+                .from("daily_schedules")
+                .select("id, schedule_date, status, published_at")
+                .eq("schedule_date", selectedDate)
+                .eq("status", "published")
+                .maybeSingle();
+
+        if (scheduleError) {
+            throw scheduleError;
+        }
+
+        if (!schedule) {
+            updateScheduleStatus(
+                "No published bus schedule is available for " +
+                selectedDate +
+                ". Please check again later.",
+                "info"
+            );
+            return;
+        }
+
+        // Fetch only active buses visible to students.
+        const { data: activeBuses, error: busesError } =
+            await supabaseClient
+                .from("buses")
+                .select("id, bus_number")
+                .eq("is_active", true)
+                .order("bus_number", { ascending: true });
+
+        if (busesError) {
+            throw busesError;
+        }
+
+        // RLS returns operations only for published schedules.
+        const { data: operations, error: operationsError } =
+            await supabaseClient
+                .from("daily_bus_operations")
+                .select("bus_id, is_operating, replacement_bus_id")
+                .eq("schedule_id", schedule.id);
+
+        if (operationsError) {
+            throw operationsError;
+        }
+
+        const busLookup = new Map(
+            (activeBuses || []).map(function(bus) {
+                return [bus.id, bus];
+            })
+        );
+
+        const operationLookup = new Map(
+            (operations || []).map(function(operation) {
+                return [operation.bus_id, operation];
+            })
+        );
+
+        const cards = [];
+
+        (activeBuses || []).forEach(function(bus) {
+
+            const operation = operationLookup.get(bus.id);
+
+            if (!operation) return;
+
+            cards.push(
+                createScheduleCard(bus, operation, busLookup)
+            );
+
+        });
+
+        if (cards.length === 0) {
+            updateScheduleStatus(
+                "A published schedule exists, but no active bus arrangements were returned.",
+                "info"
+            );
+            return;
+        }
+
+        cards.forEach(function(card) {
+            scheduleResults.appendChild(card);
+        });
+
+        const operatingCount = (operations || []).filter(function(item) {
+            return item.is_operating === true;
+        }).length;
+
+        const notOperatingCount = (operations || []).filter(function(item) {
+            return item.is_operating === false;
+        }).length;
+
+        updateScheduleStatus(
+            "Published schedule for " + selectedDate +
+            " loaded successfully. " +
+            operatingCount + " operating, " +
+            notOperatingCount + " not operating.",
+            "success"
+        );
+
+    } catch (error) {
+
+        console.error("Daily schedule error:", error);
+
+        updateScheduleStatus(
+            "Unable to load the bus schedule. Please refresh and try again.",
+            "error"
+        );
+
+    } finally {
+
+        scheduleSearchBtn.disabled = false;
+        scheduleSearchBtn.textContent = "View Schedule";
+
+    }
+
+}
+
+
+/* ==========================================
+   43. DAILY SCHEDULE CONTROLS
+========================================== */
+
+if (scheduleDateInput && scheduleSearchBtn) {
+
+    scheduleDateInput.value = getLocalDateValue();
+
+    scheduleSearchBtn.addEventListener(
+        "click",
+        loadPublishedSchedule
+    );
+
+    scheduleDateInput.addEventListener("keydown", function(event) {
+
+        if (event.key === "Enter") {
+            loadPublishedSchedule();
+        }
+
+    });
+
+}
+
+
+
 /* ==========================================
    41. START WEBSITE
 ========================================== */
 
 loadBusData();
+
+if (scheduleDateInput) {
+    loadPublishedSchedule();
+}
 
 updateLiveBusStatus(
     "Enter Bus 07 above and press Track Bus to see its live location and your location.",
